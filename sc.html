@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>축구공 담기 게임</title>
+
+<style>
+  body {
+    margin: 0;
+    background: #111;
+    color: white;
+    text-align: center;
+    font-family: Arial;
+    overflow: hidden;
+  }
+
+  h2 {
+    margin-top: 10px;
+  }
+
+  canvas {
+    background: #1b1b1b;
+    border: 3px solid white;
+    display: block;
+    margin: 20px auto;
+  }
+</style>
+</head>
+<body>
+
+<h2>축구공 담기 게임 (v2)</h2>
+
+<p>
+점수: <span id="score">0</span>
+&nbsp; | &nbsp;
+최고점수: <span id="best">0</span>
+&nbsp; | &nbsp;
+목숨: <span id="life">3</span>
+&nbsp; | &nbsp;
+레벨: <span id="level">1</span>
+</p>
+
+<canvas id="game" width="400" height="600"></canvas>
+
+<script>
+// =======================
+// F12 / 개발자도구 일부 차단
+// =======================
+document.addEventListener("keydown", (e) => {
+
+  if (
+    e.key === "F12" ||
+    (e.ctrlKey && e.shiftKey && ["I","J","C"].includes(e.key)) ||
+    (e.ctrlKey && e.key === "u")
+  ) {
+    e.preventDefault();
+    alert("개발자모드는 막혀있습니다!");
+  }
+});
+
+document.addEventListener("contextmenu", e => e.preventDefault());
+
+
+// =======================
+// 기본 설정
+// =======================
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+const scoreEl = document.getElementById("score");
+const bestEl = document.getElementById("best");
+const lifeEl = document.getElementById("life");
+const levelEl = document.getElementById("level");
+
+let score = 0;
+let life = 3;
+let level = 1;
+
+let bestScore = localStorage.getItem("soccer_best") || 0;
+bestEl.innerText = bestScore;
+
+let gameOver = false;
+
+
+// =======================
+// 플레이어
+// =======================
+const player = {
+  x: 160,
+  y: 540,
+  w: 80,
+  h: 20,
+  speed: 7
+};
+
+
+// =======================
+// 키 입력
+// =======================
+let keys = {};
+
+document.addEventListener("keydown", (e) => {
+  keys[e.key] = true;
+});
+
+document.addEventListener("keyup", (e) => {
+  keys[e.key] = false;
+});
+
+
+// =======================
+// 축구공 이미지
+// =======================
+const ballImg = new Image();
+
+ballImg.src =
+"https://upload.wikimedia.org/wikipedia/commons/d/d3/Soccerball.svg";
+
+
+// =======================
+// 공 배열
+// =======================
+let balls = [];
+
+
+// =======================
+// 공 생성
+// =======================
+function spawnBall() {
+
+  if (gameOver) return;
+
+  balls.push({
+    x: Math.random() * 360,
+    y: -30,
+    size: 30,
+    speed: 3 + (level * 0.7)
+  });
+}
+
+
+// =======================
+// 플레이어 이동
+// =======================
+function movePlayer() {
+
+  if (keys["ArrowLeft"]) {
+    player.x -= player.speed;
+  }
+
+  if (keys["ArrowRight"]) {
+    player.x += player.speed;
+  }
+
+  // 벽 충돌
+  if (player.x < 0) {
+    player.x = 0;
+  }
+
+  if (player.x + player.w > canvas.width) {
+    player.x = canvas.width - player.w;
+  }
+}
+
+
+// =======================
+// 공 업데이트
+// =======================
+function updateBalls() {
+
+  for (let i = balls.length - 1; i >= 0; i--) {
+
+    let b = balls[i];
+
+    b.y += b.speed;
+
+    // 플레이어 충돌
+    if (
+      b.y + b.size > player.y &&
+      b.x + b.size > player.x &&
+      b.x < player.x + player.w
+    ) {
+
+      balls.splice(i, 1);
+
+      score++;
+
+      // 난이도 증가
+      level = Math.floor(score / 5) + 1;
+
+      scoreEl.innerText = score;
+      levelEl.innerText = level;
+
+      // 최고점수 저장
+      if (score > bestScore) {
+        bestScore = score;
+        localStorage.setItem("soccer_best", bestScore);
+        bestEl.innerText = bestScore;
+      }
+    }
+
+    // 바닥 떨어짐
+    if (b.y > canvas.height) {
+
+      balls.splice(i, 1);
+
+      life--;
+
+      lifeEl.innerText = life;
+
+      if (life <= 0) {
+        gameOver = true;
+      }
+    }
+  }
+}
+
+
+// =======================
+// 그리기
+// =======================
+function draw() {
+
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // 플레이어(바구니)
+  ctx.fillStyle = "cyan";
+  ctx.fillRect(player.x, player.y, player.w, player.h);
+
+  // 공
+  for (let b of balls) {
+
+    ctx.drawImage(
+      ballImg,
+      b.x,
+      b.y,
+      b.size,
+      b.size
+    );
+  }
+
+  // 게임오버
+  if (gameOver) {
+
+    ctx.fillStyle = "red";
+    ctx.font = "40px Arial";
+    ctx.fillText("GAME OVER", 70, 300);
+
+    ctx.font = "20px Arial";
+    ctx.fillStyle = "white";
+    ctx.fillText("새로고침해서 다시 시작", 95, 340);
+  }
+}
+
+
+// =======================
+// 게임 루프
+// =======================
+function gameLoop() {
+
+  if (!gameOver) {
+    movePlayer();
+    updateBalls();
+  }
+
+  draw();
+
+  requestAnimationFrame(gameLoop);
+}
+
+
+// =======================
+// 공 생성 속도
+// =======================
+setInterval(() => {
+
+  // 레벨 올라갈수록 빨라짐
+  spawnBall();
+
+}, 1000);
+
+
+gameLoop();
+
+</script>
+
+</body>
+</html>
